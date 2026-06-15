@@ -1,0 +1,373 @@
+import { useState } from "react";
+
+const project = {
+  title: "Online Examination System",
+  subtitle: "6th Semester Java Project",
+  tagline: "A complete exam portal with auto-evaluation, result analytics & anti-cheating logic",
+  stack: ["Java 17+", "MySQL 8", "JavaFX / Swing", "JDBC", "NetBeans / Eclipse"],
+
+  modules: [
+    {
+      id: "admin",
+      label: "Admin Module",
+      icon: "🛡️",
+      color: "#f43f5e",
+      points: [
+        "Manage students, faculty, subjects",
+        "Create/schedule exam papers",
+        "View result analytics & reports",
+        "Set time limits, marks per question",
+      ],
+    },
+    {
+      id: "faculty",
+      label: "Faculty Module",
+      icon: "👨‍🏫",
+      color: "#f97316",
+      points: [
+        "Add/edit MCQ & descriptive questions",
+        "Upload question bank per subject",
+        "Review result summary",
+        "Generate mark statements",
+      ],
+    },
+    {
+      id: "student",
+      label: "Student Module",
+      icon: "🎓",
+      color: "#06b6d4",
+      points: [
+        "Login → attempt exam in timer UI",
+        "Auto-submit on time expiry",
+        "View result & correct answers",
+        "Download admit card / hall ticket",
+      ],
+    },
+  ],
+
+  concepts: [
+    {
+      key: "OOP",
+      icon: "🧩",
+      color: "#818cf8",
+      title: "Object-Oriented Programming",
+      items: [
+        { label: "Abstract class", detail: "User → Admin, Faculty, Student with role-specific methods" },
+        { label: "Encapsulation", detail: "Private score/answer fields in ExamAttempt; accessed only via getters" },
+        { label: "Polymorphism", detail: "evaluate() method behaves differently for MCQ vs Descriptive questions" },
+        { label: "Interface", detail: "Exportable (export to PDF/CSV), Schedulable (for exam scheduling)" },
+        { label: "Key Classes", detail: "User, Exam, Question, Option, ExamAttempt, Result, QuestionBank, Subject" },
+      ],
+    },
+    {
+      key: "Database",
+      icon: "🗄️",
+      color: "#34d399",
+      title: "Database Design (MySQL)",
+      items: [
+        { label: "Users", detail: "user_id, name, email, password, role (ENUM: admin/faculty/student)" },
+        { label: "Exams", detail: "exam_id, subject_id, duration_mins, total_marks, scheduled_at, status" },
+        { label: "Questions", detail: "question_id, exam_id, type (MCQ/DESC), question_text, marks" },
+        { label: "Options", detail: "option_id, question_id, option_text, is_correct" },
+        { label: "Attempts", detail: "attempt_id, student_id, exam_id, start_time, end_time, score, status" },
+        { label: "Answers", detail: "answer_id, attempt_id, question_id, selected_option_id, is_correct" },
+        { label: "Results", detail: "result_id, attempt_id, total_marks, obtained, percentage, grade" },
+      ],
+    },
+    {
+      key: "GUI",
+      icon: "🖥️",
+      color: "#fbbf24",
+      title: "GUI (JavaFX / Swing)",
+      items: [
+        { label: "Login Screen", detail: "Animated login with role-based redirect" },
+        { label: "Exam Timer Panel", detail: "Countdown timer, question navigation, highlight answered/skipped" },
+        { label: "Admin Dashboard", detail: "Charts for pass/fail stats, subject-wise performance" },
+        { label: "Result Screen", detail: "Score card showing correct/wrong/skipped with color coding" },
+        { label: "Question Paper Builder", detail: "Drag-and-drop style question bank UI for faculty" },
+      ],
+    },
+    {
+      key: "Trigger",
+      icon: "⚡",
+      color: "#f43f5e",
+      title: "Database Triggers",
+      items: [
+        { label: "AFTER INSERT on Answers", detail: "Auto-check if selected option is correct → update is_correct flag" },
+        { label: "AFTER UPDATE on Attempts", detail: "When status = 'submitted' → calculate total score, insert into Results" },
+        { label: "BEFORE INSERT on Attempts", detail: "Prevent student from starting same exam twice (check existing attempt)" },
+        { label: "AFTER INSERT on Results", detail: "Auto-assign grade (A/B/C/F) based on percentage into Results table" },
+      ],
+    },
+    {
+      key: "StoredProcedure",
+      icon: "⚙️",
+      color: "#a78bfa",
+      title: "Stored Procedures",
+      items: [
+        { label: "SP_StartExam(student_id, exam_id)", detail: "Validate eligibility, create attempt record, return questions shuffled" },
+        { label: "SP_SubmitExam(attempt_id)", detail: "Mark attempt as submitted, trigger score calculation, insert result" },
+        { label: "SP_GenerateResult(exam_id)", detail: "Compile all student results for an exam with rank assignment" },
+        { label: "SP_ResetExamAttempt(attempt_id)", detail: "Admin-only: reset a specific student's attempt for re-examination" },
+        { label: "SP_ExamReport(subject_id, month)", detail: "Return pass %, avg score, topper details for reporting dashboard" },
+      ],
+    },
+    {
+      key: "Function",
+      icon: "🔧",
+      color: "#fb923c",
+      title: "Database Functions",
+      items: [
+        { label: "FN_CalculateGrade(percentage)", detail: "Returns 'A','B','C','D','F' based on marks obtained" },
+        { label: "FN_GetPercentage(obtained, total)", detail: "Returns DECIMAL percentage with 2 decimal places" },
+        { label: "FN_IsEligible(student_id, exam_id)", detail: "Returns TRUE/FALSE — checks if student already attempted exam" },
+        { label: "FN_GetRank(student_id, exam_id)", detail: "Returns student's rank among all exam takers for that exam" },
+        { label: "FN_RemainingTime(start_time, duration)", detail: "Returns seconds remaining for a live exam attempt" },
+      ],
+    },
+  ],
+
+  extras: [
+    { icon: "⏱️", text: "Auto-submit exam on timer expiry" },
+    { icon: "🔀", text: "Randomized question order per student" },
+    { icon: "🔒", text: "Password hashing (BCrypt / SHA-256)" },
+    { icon: "📊", text: "Result analytics with bar charts (JavaFX)" },
+    { icon: "🖨️", text: "Print result / admit card as PDF" },
+    { icon: "🚫", text: "Prevent exam re-attempt via DB trigger" },
+  ],
+};
+
+const tabColors = {
+  OOP: "#818cf8", Database: "#34d399", GUI: "#fbbf24",
+  Trigger: "#f43f5e", StoredProcedure: "#a78bfa", Function: "#fb923c",
+};
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState("OOP");
+  const active = project.concepts.find(c => c.key === activeTab);
+
+  return (
+    <div style={{
+      minHeight: "100vh",
+      background: "#080c14",
+      fontFamily: "'Georgia', serif",
+      color: "#e2e8f0",
+    }}>
+
+      {/* ── HERO ── */}
+      <div style={{
+        background: "linear-gradient(160deg, #0d1b2a 0%, #1b2838 60%, #0a0f1e 100%)",
+        padding: "56px 28px 44px",
+        textAlign: "center",
+        borderBottom: "1px solid #1e3a5f",
+        position: "relative",
+        overflow: "hidden",
+      }}>
+        <div style={{
+          position: "absolute", inset: 0,
+          background: "radial-gradient(ellipse 70% 60% at 50% 0%, rgba(56,189,248,0.08) 0%, transparent 70%)",
+        }} />
+        <div style={{ position: "relative" }}>
+          <div style={{
+            display: "inline-block",
+            background: "rgba(56,189,248,0.1)",
+            border: "1px solid rgba(56,189,248,0.3)",
+            color: "#38bdf8",
+            fontSize: "11px",
+            letterSpacing: "4px",
+            padding: "6px 20px",
+            borderRadius: "20px",
+            marginBottom: "20px",
+            textTransform: "uppercase",
+          }}>
+            6th Semester · Java Project
+          </div>
+          <h1 style={{
+            fontSize: "clamp(30px, 6vw, 58px)",
+            margin: "0 0 12px",
+            fontWeight: "900",
+            letterSpacing: "-1px",
+            lineHeight: 1.1,
+            color: "#f0f9ff",
+          }}>
+            Online Examination
+            <br />
+            <span style={{
+              background: "linear-gradient(90deg, #38bdf8, #818cf8, #c084fc)",
+              WebkitBackgroundClip: "text",
+              WebkitTextFillColor: "transparent",
+            }}>System</span>
+          </h1>
+          <p style={{ color: "#7dd3fc", fontSize: "15px", maxWidth: "560px", margin: "0 auto 28px", lineHeight: 1.7 }}>
+            {project.tagline}
+          </p>
+          <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
+            {project.stack.map(s => (
+              <span key={s} style={{
+                fontSize: "11px", padding: "4px 14px", borderRadius: "6px",
+                background: "#0f2236", color: "#7dd3fc",
+                border: "1px solid #1e4a6e",
+              }}>{s}</span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div style={{ maxWidth: "960px", margin: "0 auto", padding: "36px 20px" }}>
+
+        {/* ── MODULES ── */}
+        <div style={{ marginBottom: "40px" }}>
+          <SectionTitle>3 Role-Based Modules</SectionTitle>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "16px" }}>
+            {project.modules.map(m => (
+              <div key={m.id} style={{
+                background: "#0d1b2a",
+                border: `1px solid ${m.color}44`,
+                borderRadius: "14px",
+                padding: "24px",
+                borderTop: `3px solid ${m.color}`,
+              }}>
+                <div style={{ fontSize: "28px", marginBottom: "10px" }}>{m.icon}</div>
+                <div style={{ color: m.color, fontWeight: "bold", fontSize: "14px", marginBottom: "12px", letterSpacing: "0.5px" }}>{m.label}</div>
+                <ul style={{ margin: 0, paddingLeft: "16px" }}>
+                  {m.points.map((p, i) => (
+                    <li key={i} style={{ color: "#94a3b8", fontSize: "13px", marginBottom: "6px", lineHeight: 1.5 }}>{p}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* ── CONCEPTS TABS ── */}
+        <div style={{ marginBottom: "40px" }}>
+          <SectionTitle>All Required Concepts</SectionTitle>
+
+          {/* Tab buttons */}
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "20px" }}>
+            {project.concepts.map(c => (
+              <button
+                key={c.key}
+                onClick={() => setActiveTab(c.key)}
+                style={{
+                  padding: "9px 18px",
+                  borderRadius: "8px",
+                  cursor: "pointer",
+                  fontSize: "12px",
+                  fontFamily: "'Courier New', monospace",
+                  fontWeight: "bold",
+                  border: `1px solid ${activeTab === c.key ? c.color : "#1e3a5f"}`,
+                  background: activeTab === c.key ? `${c.color}22` : "#0d1b2a",
+                  color: activeTab === c.key ? c.color : "#64748b",
+                  transition: "all 0.15s",
+                }}
+              >
+                {c.icon} {c.key === "StoredProcedure" ? "SP" : c.key}
+              </button>
+            ))}
+          </div>
+
+          {/* Active concept panel */}
+          {active && (
+            <div style={{
+              background: "#0d1b2a",
+              border: `1px solid ${active.color}44`,
+              borderRadius: "16px",
+              padding: "28px",
+              borderLeft: `4px solid ${active.color}`,
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "20px" }}>
+                <span style={{ fontSize: "24px" }}>{active.icon}</span>
+                <h3 style={{ margin: 0, color: active.color, fontSize: "17px" }}>{active.title}</h3>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                {active.items.map((item, i) => (
+                  <div key={i} style={{
+                    display: "flex",
+                    gap: "16px",
+                    padding: "14px 16px",
+                    background: "#08111e",
+                    borderRadius: "10px",
+                    alignItems: "flex-start",
+                    flexWrap: "wrap",
+                  }}>
+                    <div style={{
+                      color: active.color,
+                      fontSize: "12px",
+                      fontFamily: "'Courier New', monospace",
+                      fontWeight: "bold",
+                      minWidth: "180px",
+                      flexShrink: 0,
+                      paddingTop: "2px",
+                    }}>
+                      {item.label}
+                    </div>
+                    <div style={{ color: "#94a3b8", fontSize: "13px", lineHeight: "1.6", flex: 1 }}>
+                      {item.detail}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ── EXTRA FEATURES ── */}
+        <div style={{ marginBottom: "32px" }}>
+          <SectionTitle>Bonus Features (Impress the Examiner)</SectionTitle>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "12px" }}>
+            {project.extras.map((e, i) => (
+              <div key={i} style={{
+                background: "#0d1b2a",
+                border: "1px solid #1e3a5f",
+                borderRadius: "10px",
+                padding: "14px 18px",
+                display: "flex",
+                alignItems: "center",
+                gap: "12px",
+              }}>
+                <span style={{ fontSize: "20px" }}>{e.icon}</span>
+                <span style={{ color: "#cbd5e1", fontSize: "13px", lineHeight: 1.5 }}>{e.text}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* ── WHY THIS PROJECT ── */}
+        <div style={{
+          background: "linear-gradient(135deg, #0d1b2a, #0f2236)",
+          border: "1px solid #1e4a6e",
+          borderRadius: "16px",
+          padding: "28px",
+        }}>
+          <div style={{ color: "#38bdf8", fontSize: "13px", letterSpacing: "3px", marginBottom: "12px", textTransform: "uppercase" }}>
+            Why This Project?
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px" }}>
+            {[
+              ["✅ Covers all concepts", "OOP, DB, GUI, Trigger, SP, Function — all naturally used, not forced"],
+              ["📈 Impressive scope", "3 roles, real-time timer, auto-evaluation — feels like a real product"],
+              ["🎯 6th Sem appropriate", "Complex enough to score high, simple enough to finish in time"],
+              ["🔁 Scalable", "Can extend with online mode, email OTP login, AI-based proctoring"],
+            ].map(([title, desc], i) => (
+              <div key={i}>
+                <div style={{ color: "#e2e8f0", fontWeight: "bold", fontSize: "14px", marginBottom: "6px" }}>{title}</div>
+                <div style={{ color: "#64748b", fontSize: "12px", lineHeight: 1.6 }}>{desc}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+}
+
+function SectionTitle({ children }) {
+  return (
+    <div style={{ marginBottom: "16px", display: "flex", alignItems: "center", gap: "12px" }}>
+      <div style={{ width: "3px", height: "20px", background: "#38bdf8", borderRadius: "2px" }} />
+      <h2 style={{ margin: 0, fontSize: "16px", color: "#e2e8f0", letterSpacing: "0.5px" }}>{children}</h2>
+    </div>
+  );
+}
